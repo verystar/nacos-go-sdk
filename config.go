@@ -353,11 +353,22 @@ func (n *NacosConfig) Listen(namespace, group, dataId, md5 string) (bool, error)
 		return false, fmt.Errorf("nacos listen response error:%s", string(bb))
 	}
 
-	str := strings.Split(string(bb), "%02")
+	// 响应中的 dataId/group/namespace 是 URL 编码的（如 ":" 会编码为 "%3A"），需解码后再比较
+	for _, item := range strings.Split(strings.TrimSpace(string(bb)), "%01") {
+		if item == "" {
+			continue
+		}
 
-	// 如果返回数据不为空则代表有变化的文件
-	if len(str) > 0 && str[0] == dataId {
-		return true, nil
+		fields := strings.Split(item, "%02")
+
+		changedDataId, err := url.QueryUnescape(fields[0])
+		if err != nil {
+			continue
+		}
+
+		if changedDataId == dataId {
+			return true, nil
+		}
 	}
 
 	return false, nil
